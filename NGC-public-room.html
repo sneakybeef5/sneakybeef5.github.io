@@ -1,0 +1,814 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Public Chatroom</title>
+  <style>
+    :root {
+      --bg-dark: #13131f;
+      --card-bg: #1e1e2e;
+      --chat-bg: #181825;
+      --msg-bg: #2a2a3c;
+      --msg-own: #313244;
+      --accent: #89b4fa;
+      --accent-hover: #74c7ec;
+      --staff-color: #f9e2af;
+      --danger: #f38ba8;
+      --success: #a6e3a1;
+      --text-main: #cdd6f4;
+      --text-muted: #a6adc8;
+      --border: #313244;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      background: var(--bg-dark);
+      color: var(--text-main);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      padding: 15px;
+    }
+
+    #chat-box {
+      width: 100%;
+      max-width: 500px;
+      background: var(--card-bg);
+      border-radius: 16px;
+      padding: 20px;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5);
+      border: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      position: relative;
+    }
+
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 12px;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .header h3 {
+      font-size: 1.2rem;
+      color: var(--accent);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .header-right {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .staff-btn {
+      padding: 5px 10px;
+      font-size: 0.8rem;
+      background: rgba(249, 226, 175, 0.15);
+      color: var(--staff-color);
+      border: 1px solid rgba(249, 226, 175, 0.3);
+      border-radius: 20px;
+      cursor: pointer;
+    }
+    .staff-btn:hover { background: rgba(249, 226, 175, 0.25); }
+
+    .clear-btn {
+      display: none;
+      padding: 5px 10px;
+      font-size: 0.8rem;
+      background: rgba(243, 139, 168, 0.15);
+      color: var(--danger);
+      border: 1px solid rgba(243, 139, 168, 0.3);
+      border-radius: 20px;
+      cursor: pointer;
+    }
+    .clear-btn:hover { background: rgba(243, 139, 168, 0.28); }
+
+    .status-badge {
+      font-size: 0.8rem;
+      background: rgba(166, 227, 161, 0.15);
+      color: var(--success);
+      padding: 4px 10px;
+      border-radius: 20px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      background: var(--success);
+      border-radius: 50%;
+      display: inline-block;
+      animation: pulse 2s infinite;
+    }
+
+    @keyframes pulse {
+      0% { opacity: 1; }
+      50% { opacity: 0.4; }
+      100% { opacity: 1; }
+    }
+
+    .user-controls {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    #auth-status {
+      font-size: 0.8rem;
+      display: none;
+      padding: 4px 8px;
+      border-radius: 6px;
+    }
+    #auth-status.error {
+      display: block;
+      background: rgba(243, 139, 168, 0.15);
+      color: var(--danger);
+    }
+    #auth-status.verified {
+      display: block;
+      background: rgba(249, 226, 175, 0.15);
+      color: var(--staff-color);
+    }
+
+    input {
+      padding: 12px 14px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--chat-bg);
+      color: var(--text-main);
+      font-size: 0.95rem;
+      outline: none;
+      transition: border-color 0.2s;
+      width: 100%;
+    }
+
+    input:focus { border-color: var(--accent); }
+
+    #messages {
+      height: 350px;
+      overflow-y: auto;
+      border: 1px solid var(--border);
+      padding: 15px;
+      border-radius: 10px;
+      background: var(--chat-bg);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    #messages::-webkit-scrollbar { width: 6px; }
+    #messages::-webkit-scrollbar-track { background: transparent; }
+    #messages::-webkit-scrollbar-thumb { background: var(--border); border-radius: 10px; }
+
+    .msg {
+      padding: 10px 14px;
+      background: var(--msg-bg);
+      border-radius: 12px;
+      border-bottom-left-radius: 2px;
+      word-wrap: break-word;
+      animation: fadeIn 0.2s ease-out;
+      max-width: 88%;
+      align-self: flex-start;
+    }
+
+    .msg.own {
+      background: var(--msg-own);
+      border-bottom-left-radius: 12px;
+      border-bottom-right-radius: 2px;
+      align-self: flex-end;
+      border: 1px solid rgba(137, 180, 250, 0.2);
+    }
+
+    /* Inline In-Chat Confirmation Prompt */
+    .system-confirm {
+      align-self: center;
+      width: 100%;
+      background: rgba(243, 139, 168, 0.12);
+      border: 1px solid rgba(243, 139, 168, 0.35);
+      border-radius: 10px;
+      padding: 12px;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      animation: fadeIn 0.2s ease-out;
+    }
+
+    .system-confirm p {
+      font-size: 0.85rem;
+      color: var(--text-main);
+    }
+
+    .confirm-actions {
+      display: flex;
+      justify-content: center;
+      gap: 8px;
+    }
+
+    .confirm-actions button {
+      padding: 6px 14px;
+      font-size: 0.8rem;
+      border-radius: 6px;
+    }
+
+    .btn-confirm-yes {
+      background: var(--danger);
+      color: #11111b;
+    }
+    .btn-confirm-yes:hover { background: #eba0ac; }
+
+    .btn-confirm-no {
+      background: var(--msg-bg);
+      color: var(--text-main);
+      border: 1px solid var(--border);
+    }
+    .btn-confirm-no:hover { background: var(--msg-own); }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(5px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .msg-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 4px;
+      font-size: 0.8rem;
+    }
+
+    .msg-user-wrap {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .msg-user { font-weight: bold; }
+
+    .staff-tag {
+      background: var(--staff-color);
+      color: #11111b;
+      font-size: 0.65rem;
+      font-weight: 800;
+      padding: 1px 5px;
+      border-radius: 4px;
+      letter-spacing: 0.5px;
+    }
+
+    .msg-time { color: var(--text-muted); font-size: 0.7rem; }
+    .msg-text { line-height: 1.4; font-size: 0.95rem; }
+
+    .input-area { display: flex; gap: 8px; position: relative; }
+
+    .char-count {
+      position: absolute;
+      right: 95px;
+      bottom: 13px;
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      pointer-events: none;
+    }
+
+    button {
+      padding: 0 20px;
+      background: var(--accent);
+      color: #11111b;
+      font-weight: bold;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: background 0.2s, transform 0.1s;
+      font-size: 0.95rem;
+    }
+
+    button:hover { background: var(--accent-hover); }
+    button:active { transform: scale(0.97); }
+
+    /* Staff Account Management Modal */
+    #staff-modal {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.75);
+      justify-content: center;
+      align-items: center;
+      z-index: 100;
+      padding: 15px;
+    }
+
+    .modal-content {
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px;
+      width: 100%;
+      max-width: 380px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6);
+    }
+
+    .modal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 10px;
+    }
+
+    .modal-header h4 { color: var(--staff-color); font-size: 1.1rem; }
+
+    .close-btn {
+      background: transparent;
+      color: var(--text-muted);
+      padding: 2px 8px;
+      font-size: 1.2rem;
+    }
+    .close-btn:hover { background: transparent; color: var(--text-main); }
+
+    .modal-desc {
+      font-size: 0.85rem;
+      color: var(--text-muted);
+      line-height: 1.4;
+    }
+
+    .modal-divider {
+      border-top: 1px solid var(--border);
+      margin: 2px 0;
+    }
+
+    .modal-actions {
+      display: flex;
+      gap: 8px;
+    }
+
+    .modal-actions button {
+      flex: 1;
+      padding: 10px;
+      font-size: 0.85rem;
+    }
+
+    .btn-secondary {
+      background: var(--msg-bg);
+      color: var(--text-main);
+      border: 1px solid var(--border);
+    }
+    .btn-secondary:hover { background: var(--msg-own); }
+
+    .btn-danger {
+      background: rgba(243, 139, 168, 0.2);
+      color: var(--danger);
+      border: 1px solid rgba(243, 139, 168, 0.4);
+    }
+    .btn-danger:hover { background: rgba(243, 139, 168, 0.3); }
+
+    #modal-feedback {
+      font-size: 0.85rem;
+      text-align: center;
+      min-height: 18px;
+    }
+  </style>
+</head>
+<body>
+
+  <div id="chat-box">
+    <div class="header">
+      <h3>💬 The Chat</h3>
+      <div class="header-right">
+        <button class="clear-btn" id="clearChatBtn">🗑️ Clear Chat</button>
+        <button class="staff-btn" id="openStaffBtn">🛡️ Account Management</button>
+        <div class="status-badge">
+          <span class="dot"></span>
+          <span id="online-count">1 Online</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="user-controls">
+      <input type="text" id="username" placeholder="Your Name (saved automatically)" maxlength="40" />
+      <div id="auth-status"></div>
+    </div>
+
+    <div id="messages"></div>
+
+    <div class="input-area">
+      <input type="text" id="messageInput" placeholder="Type a message..." maxlength="250" autocomplete="off" />
+      <span class="char-count" id="charCount">0/250</span>
+      <button id="sendBtn">Send</button>
+    </div>
+  </div>
+
+  <!-- Account Management Modal -->
+  <div id="staff-modal">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h4>🛡️ Staff Account Management</h4>
+        <button class="close-btn" id="closeStaffBtn">&times;</button>
+      </div>
+      <p class="modal-desc">
+        Log into an existing staff account, or enter the Console Passcode below to register a new staff username.
+      </p>
+      <input type="text" id="staffUserInput" placeholder="Staff Username" maxlength="40" />
+      <input type="password" id="staffPassInput" placeholder="Staff Account Password" maxlength="40" />
+      <div class="modal-divider"></div>
+      <input type="password" id="consolePassInput" placeholder="Console Passcode (Required to Create Account)" maxlength="40" />
+      <div id="modal-feedback"></div>
+      <div class="modal-actions">
+        <button id="loginStaffBtn">Login</button>
+        <button id="registerStaffBtn" class="btn-secondary">Create Account</button>
+      </div>
+      <button id="logoutStaffBtn" class="btn-danger" style="display: none; padding: 8px; font-size: 0.85rem;">Log Out of Staff Account</button>
+    </div>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
+    import { getDatabase, ref, push, onChildAdded, onChildRemoved, onValue, set, get, remove, onDisconnect, serverTimestamp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-database.js";
+
+    const firebaseConfig = {
+      databaseURL: "https://ncg-chathubtest-default-rtdb.firebaseio.com/"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getDatabase(app);
+    const chatRef = ref(db, "messages");
+    const staffRef = ref(db, "staff_accounts");
+
+    // --- firebase file database ---
+    const CONSOLE_SECRET = "isecretlylikegrace";
+
+    // --- 1. CENSORING SYSTEM ---
+    const badWords = ["Fuck", "Shit", "Sex", "Mother Fucker", "Molest", "Child Abuse", "damn", "fahh"];
+
+    function censorText(text) {
+      let cleaned = text;
+      badWords.forEach(word => {
+        const regex = new RegExp(`\\b${word}\\b`, "gi");
+        cleaned = cleaned.replace(regex, "*".repeat(word.length));
+      });
+      return cleaned;
+    }
+
+    // --- 2. SECURITY (XSS & Firebase Key Sanitization) ---
+    function escapeHTML(str) {
+      const div = document.createElement("div");
+      div.textContent = str;
+      return div.innerHTML;
+    }
+
+    function normalizeKey(name) {
+      return name.trim().toLowerCase().replace(/[.#$\[\]\/]/g, "_");
+    }
+
+    // --- 3. HELPER FEATURES ---
+    function getUserColor(name) {
+      const colors = ["#f38ba8", "#fab387", "#f9e2af", "#a6e3a1", "#94e2d5", "#89dceb", "#cba6f7", "#f5c2e7"];
+      let hash = 0;
+      for (let i = 0; i < name.length; i++) {
+        hash = name.charCodeAt(i) + ((hash << 5) - hash);
+      }
+      return colors[Math.abs(hash) % colors.length];
+    }
+
+    function formatTime(timestamp) {
+      if (!timestamp) return "Just now";
+      const date = new Date(timestamp);
+      return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    }
+
+    // --- 4. STAFF ACCOUNTS & LOCAL STORAGE ---
+    let staffAccountsCache = {};
+
+    onValue(staffRef, (snapshot) => {
+      staffAccountsCache = snapshot.val() || {};
+      validateCurrentUsername();
+    });
+
+    const usernameInput = document.getElementById("username");
+    const authStatus = document.getElementById("auth-status");
+    const clearChatBtn = document.getElementById("clearChatBtn");
+    const messageInput = document.getElementById("messageInput");
+    const charCount = document.getElementById("charCount");
+    const sendBtn = document.getElementById("sendBtn");
+
+    usernameInput.value = localStorage.getItem("chat_username") || "";
+
+    function getSavedStaffCreds() {
+      try {
+        return JSON.parse(localStorage.getItem("chat_staff_creds")) || null;
+      } catch {
+        return null;
+      }
+    }
+
+    function isAuthorizedStaff(name) {
+      const key = normalizeKey(name);
+      if (!key || !staffAccountsCache[key]) return false;
+      const saved = getSavedStaffCreds();
+      return saved && saved.key === key && saved.password === staffAccountsCache[key].password;
+    }
+
+    function isTakenByOtherStaff(name) {
+      const key = normalizeKey(name);
+      if (!key || !staffAccountsCache[key]) return false;
+      return !isAuthorizedStaff(name);
+    }
+
+    function validateCurrentUsername() {
+      const currentName = usernameInput.value.trim();
+      const logoutBtn = document.getElementById("logoutStaffBtn");
+      const saved = getSavedStaffCreds();
+      const authorized = isAuthorizedStaff(currentName);
+
+      logoutBtn.style.display = saved ? "block" : "none";
+      clearChatBtn.style.display = authorized ? "inline-block" : "none";
+
+      if (!currentName) {
+        authStatus.className = "";
+        authStatus.textContent = "";
+        return;
+      }
+
+      if (authorized) {
+        authStatus.className = "verified";
+        authStatus.textContent = "🛡️ Verified Staff Account";
+      } else if (isTakenByOtherStaff(currentName)) {
+        authStatus.className = "error";
+        authStatus.textContent = "🔒 This username is a protected Staff Account. Log in via Account Management.";
+      } else {
+        authStatus.className = "";
+        authStatus.textContent = "";
+      }
+    }
+
+    usernameInput.addEventListener("input", () => {
+      localStorage.setItem("chat_username", usernameInput.value.trim());
+      validateCurrentUsername();
+    });
+
+    // In-chat Clear Chat confirmation
+    clearChatBtn.addEventListener("click", () => {
+      const currentName = usernameInput.value.trim();
+      if (!isAuthorizedStaff(currentName)) return;
+
+      const messagesBox = document.getElementById("messages");
+      const existingPrompt = document.getElementById("clear-confirm-prompt");
+      if (existingPrompt) {
+        existingPrompt.scrollIntoView({ behavior: "smooth" });
+        return;
+      }
+
+      const promptDiv = document.createElement("div");
+      promptDiv.id = "clear-confirm-prompt";
+      promptDiv.className = "system-confirm";
+      promptDiv.innerHTML = `
+        <p>⚠️ Clear all chat messages for everyone?</p>
+        <div class="confirm-actions">
+          <button class="btn-confirm-yes" id="confirmClearYes">Yes, Clear All</button>
+          <button class="btn-confirm-no" id="confirmClearNo">Cancel</button>
+        </div>
+      `;
+
+      messagesBox.appendChild(promptDiv);
+      messagesBox.scrollTop = messagesBox.scrollHeight;
+
+      document.getElementById("confirmClearYes").addEventListener("click", async () => {
+        promptDiv.remove();
+        await remove(chatRef);
+      });
+
+      document.getElementById("confirmClearNo").addEventListener("click", () => {
+        promptDiv.remove();
+      });
+    });
+
+    // --- 5. MODAL UI LOGIC ---
+    const staffModal = document.getElementById("staff-modal");
+    const openStaffBtn = document.getElementById("openStaffBtn");
+    const closeStaffBtn = document.getElementById("closeStaffBtn");
+    const staffUserInput = document.getElementById("staffUserInput");
+    const staffPassInput = document.getElementById("staffPassInput");
+    const consolePassInput = document.getElementById("consolePassInput");
+    const loginStaffBtn = document.getElementById("loginStaffBtn");
+    const registerStaffBtn = document.getElementById("registerStaffBtn");
+    const logoutStaffBtn = document.getElementById("logoutStaffBtn");
+    const modalFeedback = document.getElementById("modal-feedback");
+
+    function setModalMessage(text, color) {
+      modalFeedback.textContent = text;
+      modalFeedback.style.color = color;
+    }
+
+    openStaffBtn.addEventListener("click", () => {
+      const saved = getSavedStaffCreds();
+      staffUserInput.value = saved ? saved.displayName : usernameInput.value.trim();
+      staffPassInput.value = saved ? saved.password : "";
+      consolePassInput.value = "";
+      setModalMessage("", "");
+      validateCurrentUsername();
+      staffModal.style.display = "flex";
+    });
+
+    closeStaffBtn.addEventListener("click", () => {
+      staffModal.style.display = "none";
+    });
+
+    registerStaffBtn.addEventListener("click", async () => {
+      const rawName = staffUserInput.value.trim();
+      const password = staffPassInput.value.trim();
+      const consolePass = consolePassInput.value.trim();
+      const key = normalizeKey(rawName);
+
+      if (consolePass !== CONSOLE_SECRET) {
+        setModalMessage("❌ Invalid Console Passcode! Access denied.", "var(--danger)");
+        return;
+      }
+
+      if (!rawName || !password) {
+        setModalMessage("Enter both a username and password.", "var(--danger)");
+        return;
+      }
+      if (key === "anonymous") {
+        setModalMessage("Cannot claim 'Anonymous'.", "var(--danger)");
+        return;
+      }
+
+      const accountRef = ref(db, `staff_accounts/${key}`);
+      const snap = await get(accountRef);
+
+      if (snap.exists()) {
+        setModalMessage("Username is already taken! Click Login if it's yours.", "var(--danger)");
+        return;
+      }
+
+      await set(accountRef, {
+        displayName: rawName,
+        password: password,
+        createdAt: serverTimestamp()
+      });
+
+      localStorage.setItem("chat_staff_creds", JSON.stringify({ key, displayName: rawName, password }));
+      localStorage.setItem("chat_username", rawName);
+      usernameInput.value = rawName;
+      consolePassInput.value = "";
+      validateCurrentUsername();
+      setModalMessage("✅ Staff account created & saved!", "var(--success)");
+    });
+
+    loginStaffBtn.addEventListener("click", async () => {
+      const rawName = staffUserInput.value.trim();
+      const password = staffPassInput.value.trim();
+      const key = normalizeKey(rawName);
+
+      if (!rawName || !password) {
+        setModalMessage("Enter both a username and password.", "var(--danger)");
+        return;
+      }
+
+      const accountRef = ref(db, `staff_accounts/${key}`);
+      const snap = await get(accountRef);
+
+      if (!snap.exists()) {
+        setModalMessage("No staff account found with that name.", "var(--danger)");
+        return;
+      }
+
+      const data = snap.val();
+      if (data.password !== password) {
+        setModalMessage("❌ Incorrect password!", "var(--danger)");
+        return;
+      }
+
+      localStorage.setItem("chat_staff_creds", JSON.stringify({ key, displayName: data.displayName, password }));
+      localStorage.setItem("chat_username", data.displayName);
+      usernameInput.value = data.displayName;
+      validateCurrentUsername();
+      setModalMessage("✅ Logged in as Staff!", "var(--success)");
+    });
+
+    logoutStaffBtn.addEventListener("click", () => {
+      localStorage.removeItem("chat_staff_creds");
+      staffPassInput.value = "";
+      consolePassInput.value = "";
+      validateCurrentUsername();
+      setModalMessage("Logged out of staff account.", "var(--text-muted)");
+    });
+
+    // --- 6. ONLINE PRESENCE SYSTEM ---
+    const connectedRef = ref(db, ".info/connected");
+    const presenceRef = ref(db, "presence");
+
+    onValue(connectedRef, (snap) => {
+      if (snap.val() === true) {
+        const myPresence = push(presenceRef);
+        onDisconnect(myPresence).remove();
+        set(myPresence, true);
+      }
+    });
+
+    onValue(presenceRef, (snap) => {
+      const count = snap.size || 1;
+      document.getElementById("online-count").textContent = `${count} Online`;
+    });
+
+    // --- 7. CORE CHAT MECHANICS ---
+    messageInput.addEventListener("input", () => {
+      charCount.textContent = `${messageInput.value.length}/250`;
+    });
+
+    messageInput.addEventListener("keypress", (e) => {
+      if (e.key === "Enter") sendMessage();
+    });
+
+    sendBtn.addEventListener("click", sendMessage);
+
+    let lastSent = 0;
+
+    function sendMessage() {
+      const now = Date.now();
+      if (now - lastSent < 1000) return;
+
+      const rawUser = usernameInput.value.trim() || "Anonymous";
+      const rawText = messageInput.value.trim();
+
+      if (rawText === "") return;
+
+      if (isTakenByOtherStaff(rawUser)) {
+        validateCurrentUsername();
+        return;
+      }
+
+      const cleanUser = censorText(rawUser);
+      const cleanText = censorText(rawText);
+      const staffVerified = isAuthorizedStaff(rawUser);
+
+      push(chatRef, {
+        user: cleanUser,
+        text: cleanText,
+        isStaff: staffVerified,
+        timestamp: serverTimestamp()
+      });
+
+      lastSent = now;
+      messageInput.value = "";
+      charCount.textContent = "0/250";
+    }
+
+    onChildAdded(chatRef, (snapshot) => {
+      const data = snapshot.val();
+      const currentUser = usernameInput.value.trim() || "Anonymous";
+      const safeUser = escapeHTML(censorText(data.user || "Anonymous"));
+      const safeText = escapeHTML(censorText(data.text || ""));
+      const timeString = formatTime(data.timestamp);
+      const userColor = getUserColor(safeUser);
+      const staffBadge = data.isStaff ? `<span class="staff-tag">STAFF</span>` : "";
+
+      const msgDiv = document.createElement("div");
+      msgDiv.className = "msg";
+      msgDiv.dataset.key = snapshot.key;
+
+      if (safeUser.toLowerCase() === currentUser.toLowerCase() && currentUser !== "Anonymous") {
+        msgDiv.classList.add("own");
+      }
+
+      msgDiv.innerHTML = `
+        <div class="msg-header">
+          <div class="msg-user-wrap">
+            <span class="msg-user" style="color: ${userColor}">${safeUser}</span>
+            ${staffBadge}
+          </div>
+          <span class="msg-time">${timeString}</span>
+        </div>
+        <div class="msg-text">${safeText}</div>
+      `;
+
+      const messagesBox = document.getElementById("messages");
+      messagesBox.appendChild(msgDiv);
+      messagesBox.scrollTop = messagesBox.scrollHeight;
+    });
+
+    onChildRemoved(chatRef, (snapshot) => {
+      const msgEl = document.querySelector(`.msg[data-key="${snapshot.key}"]`);
+      if (msgEl) msgEl.remove();
+    });
+  </script>
+</body>
+</html>
